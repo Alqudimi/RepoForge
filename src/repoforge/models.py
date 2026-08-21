@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 from hashlib import sha256
-from typing import Any
+from pathlib import Path
+from typing import Any, Protocol
 
 
 class Severity(StrEnum):
@@ -75,3 +76,9 @@ class Policy:
     fail_on: Severity = Severity.HIGH
     min_score: float = 0.0
     baseline: frozenset[str] = frozenset()
+
+
+class Rule(Protocol):
+    __name__: str
+
+    def __call__(self, snapshot: Any, files: list[Path]) -> list[Finding]: ...
