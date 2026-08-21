@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repoforge"
+version = "0.1.0"
+description = "Evidence-driven repository engineering readiness auditor"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{name = "Abdulaziz Alqudimi"}]
+license = "MIT"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6", "mypy>=1.11", "bandit>=1.7", "build>=1.2"]
+
+[project.scripts]
+repoforge = "repoforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["repoforge"]
