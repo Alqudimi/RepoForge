@@ -60,10 +60,19 @@ class ScanResult:
     source_files: int = 0
     test_files: int = 0
     languages: list[str] = field(default_factory=list)
+    weights: dict[str, float] = field(default_factory=dict)
 
     @property
     def score(self) -> float:
-        return round(sum(m.score for m in self.metrics) / len(self.metrics), 1) if self.metrics else 0.0
+        if not self.metrics:
+            return 0.0
+        total_weighted_score = 0.0
+        total_weight = 0.0
+        for m in self.metrics:
+            weight = self.weights.get(m.category, 1.0)
+            total_weighted_score += m.score * weight
+            total_weight += weight
+        return round(total_weighted_score / total_weight, 1) if total_weight > 0 else 0.0
 
     @property
     def counts(self) -> dict[str, int]:
