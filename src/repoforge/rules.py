@@ -61,6 +61,8 @@ def security_rule(snapshot: RepositorySnapshot, files: list[Path]) -> list[Findi
     findings: list[Finding] = []
     ignored = {".env.example", ".env.template"}
     for path in files:
+        if path.name.lower().startswith(".env") and path.name.lower() not in ignored:
+            findings.append(_finding("SEC002", Severity.HIGH, "security", "A real environment file was detected in the repository.", path=snapshot.relative(path), remediation="Remove the file from version control and use a secret manager or environment variables."))
         if path.name.lower() in ignored or path.suffix.lower() not in {".py", ".js", ".ts", ".tsx", ".json", ".yaml", ".yml", ".toml", ".env"}:
             continue
         text = snapshot.read_text(path)

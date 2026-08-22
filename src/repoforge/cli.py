@@ -31,8 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
 def _baseline(path: Path | None) -> frozenset[str]:
     if path is None or not path.exists():
         return frozenset()
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    return frozenset(str(item["fingerprint"]) for item in payload.get("findings", []))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return frozenset(str(item["fingerprint"]) for item in payload.get("findings", []))
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise ValueError(f"Invalid baseline report: {path}") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -42,19 +45,28 @@ def main(argv: list[str] | None = None) -> int:
             print(rule.__name__)
         return 0
     if args.command == "compare":
-        before, after = json.loads(args.before.read_text()), json.loads(args.after.read_text())
-        before_ids = {f["fingerprint"] for f in before.get("findings", [])}
-        after_ids = {f["fingerprint"] for f in after.get("findings", [])}
-        print(json.dumps({"score_delta": round(after.get("score", 0) - before.get("score", 0), 1), "new_findings": len(after_ids - before_ids), "resolved_findings": len(before_ids - after_ids)}, indent=2))
-        return 0
-    result = scan(Path(args.path))
-    findings, failed = apply_policy(result, Policy(Severity(args.fail_on), args.min_score, _baseline(args.baseline)))
-    output = {"terminal": as_terminal, "markdown": as_markdown, "json": as_json, "sarif": as_sarif}[args.format](result, findings)
-    if args.output:
-        args.output.write_text(output, encoding="utf-8")
-    else:
-        print(output, end="")
-    return 1 if failed else 0
+        try:
+            before = json.loads(args.before.read_text(encoding="utf-8"))
+            after = json.loads(args.after.read_text(encoding="utf-8"))
+            before_ids = {f["fingerprint"] for f in before.get("findings", [])}
+            after_ids = {f["fingerprint"] for f in after.get("findings", [])}
+            print(json.dumps({"score_delta": round(after.get("score", 0) - before.get("score", 0), 1), "new_findings": len(after_ids - before_ids), "resolved_findings": len(before_ids - after_ids)}, indent=2))
+            return 0
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            print(f"Error: unable to compare reports: {exc}", file=sys.stderr)
+            return 2
+    try:
+        result = scan(Path(args.path))
+        findings, failed = apply_policy(result, Policy(Severity(args.fail_on), args.min_score, _baseline(args.baseline)))
+        output = {"terminal": as_terminal, "markdown": as_markdown, "json": as_json, "sarif": as_sarif}[args.format](result, findings)
+        if args.output:
+            args.output.write_text(output, encoding="utf-8")
+        else:
+            print(output, end="")
+        return 1 if failed else 0
+    except (OSError, ValueError) as exc:
+        print(f"Error: scan failed: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
