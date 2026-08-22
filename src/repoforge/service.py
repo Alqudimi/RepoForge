@@ -37,7 +37,16 @@ def scan(root: Path) -> ScanResult:
     source_files = [p for p in files if p.suffix.lower() in SOURCE_EXTENSIONS]
     test_files = [p for p in files if any(h in p.name.lower() or h in str(p.parent).lower() for h in ("test", "spec", "__tests__"))]
     languages = sorted({p.suffix.lower().lstrip(".") for p in source_files})
-    return ScanResult(str(snapshot.root), findings, metrics, len(files), len(source_files), len(test_files), languages)
+    return ScanResult(
+        str(snapshot.root),
+        findings,
+        metrics,
+        len(files),
+        len(source_files),
+        len(test_files),
+        languages,
+        WEIGHTS,
+    )
 
 
 def apply_policy(result: ScanResult, policy: Policy) -> tuple[list[Finding], bool]:

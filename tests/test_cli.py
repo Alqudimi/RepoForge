@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from repoforge.cli import main
 
 
@@ -12,12 +14,12 @@ def test_cli_scan_writes_json_and_policy_passes(tmp_path: Path) -> None:
     assert json.loads(output.read_text())["score"] >= 0
 
 
-def test_cli_rules_lists_rules(capsys) -> None:
+def test_cli_rules_lists_rules(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["rules"]) == 0
     assert "metadata_rule" in capsys.readouterr().out
 
 
-def test_cli_compare_reports_delta(tmp_path: Path, capsys) -> None:
+def test_cli_compare_reports_delta(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     before = tmp_path / "before.json"
     after = tmp_path / "after.json"
     before.write_text(json.dumps({"score": 60, "findings": [{"fingerprint": "a"}]}))

@@ -1,9 +1,14 @@
 from __future__ import annotations
 
 import json
+from io import StringIO
 from typing import Any
 
-from .models import Finding, ScanResult
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from .models import Finding, ScanResult, Severity
 
 
 def as_json(result: ScanResult, findings: list[Finding] | None = None) -> str:
@@ -51,10 +56,44 @@ def as_sarif(result: ScanResult, findings: list[Finding] | None = None) -> str:
 
 
 def as_terminal(result: ScanResult, findings: list[Finding]) -> str:
-    lines = [f"RepoForge score: {result.score}/100", f"Scanned {result.files_scanned} files ({result.source_files} source, {result.test_files} test)", ""]
+    buffer = StringIO()
+    console = Console(file=buffer, force_terminal=True, width=100)
+
+    score_color = "green" if result.score >= 80 else "yellow" if result.score >= 50 else "red"
+    console.print(Panel(
+        f"[bold]RepoForge score: [{score_color}]{result.score}[/{score_color}]/100[/bold]\n"
+        f"Scanned {result.files_scanned} files ({result.source_files} source, {result.test_files} test)",
+        title="Summary",
+        expand=False
+    ))
+
     if not findings:
-        return "\n".join(lines + ["No active findings."])
+        console.print("\n[bold green]No active findings.[/bold green]")
+        return buffer.getvalue()
+
+    table = Table(title="Findings", show_header=True, header_style="bold magenta")
+    table.add_column("Severity", style="dim", width=10)
+    table.add_column("Rule", width=10)
+    table.add_column("Location", width=25)
+    table.add_column("Message")
+
+    severity_colors = {
+        Severity.CRITICAL: "bold red",
+        Severity.HIGH: "red",
+        Severity.MEDIUM: "yellow",
+        Severity.LOW: "blue",
+        Severity.INFO: "dim white",
+    }
+
     for f in findings:
-        location = f" {f.path}:{f.line}" if f.path else ""
-        lines.append(f"[{f.severity.value.upper()}] {f.rule_id}{location} — {f.message}")
-    return "\n".join(lines)
+        color = severity_colors.get(f.severity, "white")
+        location = f"{f.path}:{f.line}" if f.path and f.line else f.path or "repository"
+        table.add_row(
+            f"[{color}]{f.severity.value.upper()}[/{color}]",
+            f.rule_id,
+            location,
+            f.message
+        )
+
+    console.print(table)
+    return buffer.getvalue()
